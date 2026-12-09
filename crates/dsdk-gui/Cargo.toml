@@ -1,0 +1,8 @@
+[package]
+name = "dsdk-gui"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dsdk-core = { path = "../dsdk-core" }
+gpui = "0.2.2"

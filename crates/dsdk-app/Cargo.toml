@@ -1,0 +1,15 @@
+[package]
+name = "dsdk-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "dsdk"
+path = "src/main.rs"
+
+[dependencies]
+dsdk-core = { path = "../dsdk-core" }
+eframe = "0.31"
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
