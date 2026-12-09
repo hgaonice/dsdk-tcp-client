@@ -144,6 +144,17 @@ cargo build -p dsdk-app --release
 
 ---
 
+## 自动打包与发布（GitHub Actions）
+
+已内置 [.github/workflows/release.yml](.github/workflows/release.yml)，推送 `v*` 标签后会自动执行 `cargo test -p dsdk-core`、编译 Windows 发布版并上传 `dsdk.exe`、`dsdk-windows-x86_64-<tag>.zip` 与 `SHA256SUMS.txt` 到 GitHub Releases：
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+---
+
 ## 协议文档
 
 - 完整的 43 字节定长头、GBK 包长计算规则、12–24 各业务请求/响应字段表、脱敏报文示例及错误码字典，详见：[docs/protocol-12-24.md](docs/protocol-12-24.md)。
