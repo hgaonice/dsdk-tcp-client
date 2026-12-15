@@ -1,0 +1,199 @@
+//! 银行批量代扣送盘解析与回盘文件生成模块（6 家银行 + 11 种回盘状态码）
+
+pub mod generator;
+pub mod parser;
+pub mod sm4;
+
+pub use generator::generate_return_bytes;
+pub use parser::{looks_like_hex_cipher, parse_send_file};
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// 送盘 10 列固定表头（对齐 3.x/4.x 批量代扣规范）
+pub const SEND_COLUMNS: [&str; 10] = [
+    "费用ID/流水号", "用户户号", "水费年月", "应交合计", "水费金额",
+    "滞纳金", "委托开户名", "用户银行账号", "身份证号码", "水司账号",
+];
+
+/// 邮储定宽 10 列默认字节宽（首列按送盘实际宽度自适应 10B 或 12B）
+pub const PSBC_BODY_WIDTHS: [usize; 10] = [10, 10, 6, 12, 12, 12, 80, 25, 18, 25];
+
+/// 支持的 6 家批量代扣银行
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WithholdBank {
+    Ccb,  // 001 建设银行（整文件 SM4-GCM）
+    Icbc, // 002 工商银行（GBK 11 列 CRLF）
+    Boc,  // 004 中国银行（GBK 11 列，行尾补空格至 200B，CRLF）
+    Bcm,  // 008 交通银行（GBK 12 列含尾空段，CRLF）
+    Rcb,  // 009 农商银行（GBK 11 列 CRLF）
+    Psbc, // 010 邮储银行（GBK 11 列定宽 + 竖线，LF）
+}
+
+pub const ALL_WITHHOLD_BANKS: &[WithholdBank] = &[
+    WithholdBank::Ccb, WithholdBank::Icbc, WithholdBank::Boc,
+    WithholdBank::Bcm, WithholdBank::Rcb, WithholdBank::Psbc,
+];
+
+impl WithholdBank {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Ccb => "001", Self::Icbc => "002", Self::Boc => "004",
+            Self::Bcm => "008", Self::Rcb => "009", Self::Psbc => "010",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Ccb => "建设银行", Self::Icbc => "工商银行", Self::Boc => "中国银行",
+            Self::Bcm => "交通银行", Self::Rcb => "农商银行", Self::Psbc => "邮储银行",
+        }
+    }
+
+    pub fn format_desc(self) -> &'static str {
+        match self {
+            Self::Ccb => "11列 | 整文件 SM4-GCM (UTF-8/CRLF)",
+            Self::Icbc => "11列 | GBK 竖线不定长 (CRLF)",
+            Self::Boc => "11列 | GBK 竖线，每行右补空格至 200B (CRLF)",
+            Self::Bcm => "12列 | GBK 竖线，末尾附空段 | (CRLF)",
+            Self::Rcb => "11列 | GBK 竖线不定长 (CRLF)",
+            Self::Psbc => "11列 | GBK 竖线+字节定宽 224/226B (LF)",
+        }
+    }
+
+    pub fn display_label(self) -> String {
+        format!("{} - {}", self.code(), self.name())
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code.trim().to_lowercase().as_str() {
+            "001" | "ccb" | "ccbdk" | "jsyh" => Some(Self::Ccb),
+            "002" | "icbc" | "icbcdk" | "gsyh" => Some(Self::Icbc),
+            "004" | "boc" | "bocdk" | "zgyh" => Some(Self::Boc),
+            "008" | "bcm" | "bcmdk" | "jtyh" => Some(Self::Bcm),
+            "009" | "rcb" | "rcbdk" | "nsyh" => Some(Self::Rcb),
+            "010" | "psbc" | "psbcdk" | "ycyh" => Some(Self::Psbc),
+            _ => None,
+        }
+    }
+}
+
+/// 回盘状态码定义（来自 3.x `BankCollectServiceImpl.getDkResult` 与 4.x `return_flag`）
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ReturnStatusPreset {
+    pub code: &'static str,
+    pub label: &'static str,
+    pub is_success: bool,
+}
+
+pub const RETURN_STATUS_PRESETS: &[ReturnStatusPreset] = &[
+    ReturnStatusPreset { code: "2000", label: "成功", is_success: true },
+    ReturnStatusPreset { code: "2041", label: "余额不足", is_success: false },
+    ReturnStatusPreset { code: "2099", label: "初始状态(未作代扣)", is_success: false },
+    ReturnStatusPreset { code: "2042", label: "金额超限(代理金额为零或超限)", is_success: false },
+    ReturnStatusPreset { code: "2011", label: "户名不对", is_success: false },
+    ReturnStatusPreset { code: "2012", label: "身份证号不对", is_success: false },
+    ReturnStatusPreset { code: "2013", label: "水司帐号不对", is_success: false },
+    ReturnStatusPreset { code: "2021", label: "无此帐号", is_success: false },
+    ReturnStatusPreset { code: "2022", label: "帐号已销户", is_success: false },
+    ReturnStatusPreset { code: "2023", label: "帐号已挂失", is_success: false },
+    ReturnStatusPreset { code: "2024", label: "帐号被冻结", is_success: false },
+];
+
+pub fn return_status_label(code: &str) -> &'static str {
+    RETURN_STATUS_PRESETS
+        .iter()
+        .find(|s| s.code == code.trim())
+        .map(|s| s.label)
+        .unwrap_or("自定义失败码")
+}
+
+/// 单条代扣记录（对应送盘文件 1 行）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WithholdRow {
+    pub row_no: usize,
+    pub fee_id: String,
+    pub client_code: String,
+    pub year_month: String,
+    pub deduct_amount: String,
+    pub charge_amount: String,
+    pub penalty_amount: String,
+    pub account_name: String,
+    pub bank_account: String,
+    pub id_card: String,
+    pub water_account: String,
+    pub status_code: String,
+}
+
+impl WithholdRow {
+    pub fn cells(&self) -> [&str; 10] {
+        [
+            &self.fee_id,
+            &self.client_code,
+            &self.year_month,
+            &self.deduct_amount,
+            &self.charge_amount,
+            &self.penalty_amount,
+            &self.account_name,
+            &self.bank_account,
+            &self.id_card,
+            &self.water_account,
+        ]
+    }
+}
+
+/// 已加载的送盘文档模型
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WithholdDocument {
+    pub bank: WithholdBank,
+    pub source_name: String,
+    pub suggested_return_name: String,
+    pub col0_width: usize,
+    pub source_encrypted: bool,
+    pub rows: Vec<WithholdRow>,
+}
+
+impl WithholdDocument {
+    pub fn apply_batch_status(&mut self, status_code: &str) {
+        for row in &mut self.rows {
+            row.status_code = status_code.trim().to_string();
+        }
+    }
+
+    /// 按行号（1起）或户号覆写单行回盘状态
+    pub fn apply_overrides(&mut self, overrides: &HashMap<String, String>) {
+        for row in &mut self.rows {
+            if let Some(code) = overrides.get(&row.row_no.to_string()) {
+                row.status_code = code.trim().to_string();
+            } else if let Some(code) = overrides.get(&row.client_code) {
+                row.status_code = code.trim().to_string();
+            }
+        }
+    }
+
+    pub fn count_summary(&self) -> (usize, usize, usize) {
+        let total = self.rows.len();
+        let ok = self.rows.iter().filter(|r| r.status_code.trim() == "2000").count();
+        (total, ok, total - ok)
+    }
+}
+
+/// 根据送盘文件名推算回盘文件名（如 `SC00920261104.TXT` -> `YH00920261104.TXT`）
+pub fn suggest_return_filename(source_name: &str, bank: WithholdBank) -> String {
+    let base = source_name.rsplit(['/', '\\']).next().unwrap_or(source_name);
+    if base.len() >= 2 && base[..2].eq_ignore_ascii_case("SC") {
+        format!("YH{}", &base[2..])
+    } else {
+        format!("YH{}{}.TXT", bank.code(), crate::protocol::today_trade_date())
+    }
+}
+
+/// 根据送盘文件名自动识别银行（如 `SC01020261104.TXT` -> 邮储 `010`，`SC001...` -> 建行 `001`）
+pub fn detect_bank_from_filename(source_name: &str) -> Option<WithholdBank> {
+    let base = source_name.rsplit(['/', '\\']).next().unwrap_or(source_name);
+    if base.len() >= 5 && base[..2].eq_ignore_ascii_case("SC") {
+        WithholdBank::from_code(&base[2..5])
+    } else {
+        None
+    }
+}

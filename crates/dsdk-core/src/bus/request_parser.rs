@@ -113,7 +113,7 @@ pub fn parse_request_packet(raw_text: &str) -> Result<ParsedRequestPacket, DsdkE
     };
 
     let mut fields = HashMap::with_capacity(specs.len());
-    for (spec, val) in specs.iter().zip(values.into_iter()) {
+    for (spec, val) in specs.iter().zip(values) {
         validate_field_value(spec, &val)?;
         fields.insert(spec.key.to_string(), val);
     }

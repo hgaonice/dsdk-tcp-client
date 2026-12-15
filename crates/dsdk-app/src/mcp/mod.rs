@@ -1,6 +1,7 @@
 //! 标准 stdio JSON-RPC 2.0 MCP Server（`dsdk mcp`）
 
 mod tools;
+mod withhold_tools;
 
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};

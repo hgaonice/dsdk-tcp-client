@@ -29,6 +29,7 @@ fn parse_sep(s: &str) -> Result<Separator, String> {
 
 pub fn execute(cmd: CliCommand) -> Result<(), String> {
     match cmd {
+        CliCommand::Withhold { action } => crate::cli::withhold::execute(action),
         CliCommand::List { json: as_json } => handle_list(as_json),
         CliCommand::Build { bank, bus, params, lsh, date, account_type, sep, json: as_json } => {
             let bus_code = BusCode::from_code(&bus).ok_or_else(|| format!("未知业务码: {}", bus))?;

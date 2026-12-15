@@ -35,6 +35,13 @@ impl DsdkClientApp {
                 if self.separator != prev_sep {
                     self.sync_packet_from_form();
                 }
+                ui.separator();
+                if ui.button("批量回盘生成").clicked() {
+                    if let Some(wb) = dsdk_core::WithholdBank::from_code(&self.active_bank_code()) {
+                        self.withhold_modal.bank = wb;
+                    }
+                    self.withhold_modal.open = true;
+                }
             });
         });
     }

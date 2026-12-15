@@ -99,7 +99,9 @@ impl DsdkClientApp {
         let state_ref = self.send_state.clone();
         let repaint_ctx = ctx.clone();
         std::thread::spawn(move || {
-            let res = send_and_receive(&host, port, timeout, &packet).map_err(|e| e.to_string());
+            let res = send_and_receive(&host, port, timeout, &packet)
+                .map(Box::new)
+                .map_err(|e| e.to_string());
             *state_ref.lock().unwrap() = SendState::Done(res);
             repaint_ctx.request_repaint();
         });

@@ -1,6 +1,7 @@
 //! CLI 参数定义与路由（`dsdk cli list|build|send`）
 
 mod handlers;
+pub mod withhold;
 
 use clap::{Parser, Subcommand};
 use std::process::ExitCode;
@@ -64,6 +65,11 @@ pub enum CliCommand {
         confirm_write: bool,
         #[arg(long)]
         json: bool,
+    },
+    /// 批量代扣送盘解析与回盘文件生成（6 家银行）
+    Withhold {
+        #[command(subcommand)]
+        action: withhold::WithholdCommand,
     },
 }
 

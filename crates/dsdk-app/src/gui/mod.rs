@@ -1,9 +1,12 @@
 //! PC 图形客户端状态、中文字体加载与入口（`dsdk` 无参启动）
 
 mod actions;
+mod file_dialog;
 mod request_panel;
 mod response_panel;
 mod top_bar;
+mod withhold_modal;
+mod withhold_table;
 
 use dsdk_core::{
     BANK_PRESETS, BuiltPacket, BusCode, ParsedResponse, Separator, generate_bank_lsh,
@@ -17,7 +20,7 @@ use std::sync::{Arc, Mutex};
 pub enum SendState {
     Idle,
     Sending,
-    Done(Result<ParsedResponse, String>),
+    Done(Result<Box<ParsedResponse>, String>),
 }
 
 pub struct DsdkClientApp {
@@ -37,6 +40,7 @@ pub struct DsdkClientApp {
     pub confirm_write_pending: bool,
     pub send_state: Arc<Mutex<SendState>>,
     pub toast: String,
+    pub withhold_modal: withhold_modal::WithholdModalState,
 }
 
 impl DsdkClientApp {
@@ -59,6 +63,7 @@ impl DsdkClientApp {
             confirm_write_pending: false,
             send_state: Arc::new(Mutex::new(SendState::Idle)),
             toast: String::new(),
+            withhold_modal: withhold_modal::WithholdModalState::default(),
         };
         app.reset_biz_defaults();
         app.biz_values.insert("clientCode".into(), "1003389".into());
@@ -107,6 +112,7 @@ impl eframe::App for DsdkClientApp {
         self.show_top_bar(ctx);
         self.show_request_panel(ctx, is_sending);
         self.show_response_panel(ctx, send_state);
+        self.withhold_modal.show(ctx);
     }
 }
 

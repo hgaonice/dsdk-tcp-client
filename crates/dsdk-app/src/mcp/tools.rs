@@ -8,13 +8,13 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 pub fn schema() -> Value {
-    json!([
-        {
+    let mut items = vec![
+        json!({
             "name": "dsdk_list_operations",
             "description": "列出 4.x 银行 TCP (DsDk) 支持的 5 家银行（002/004/008/009/010）与 12-24 共 11 类业务的入参字段定义、GBK 字节上限及是否写库。",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
-        },
-        {
+        }),
+        json!({
             "name": "dsdk_build_packet",
             "description": "按银行码、业务码(12-24)与动态业务参数组装 DsDk TCP 报文并校验 43B 报文头、GBK 字节长度与日期/金额格式（只读不发送）。",
             "inputSchema": {
@@ -30,8 +30,8 @@ pub fn schema() -> Value {
                     "separator": { "type": "string", "enum": ["pipe", "space"] }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": "dsdk_send_packet",
             "description": "组包并向指定银行前置机 IP:端口 发送裸 TCP (GBK) 请求，自动解析返回是否成功、结果码/失败原因、主信息 KV 与多行明细。写库业务(14/15/18/21/22/23)必须传 confirm_write=true。",
             "inputSchema": {
@@ -51,8 +51,8 @@ pub fn schema() -> Value {
                     "confirm_write": { "type": "boolean" }
                 }
             }
-        },
-        {
+        }),
+        json!({
             "name": "dsdk_explain_error",
             "description": "查询 DsDk 三位结果码（000-016、999）的中文释义。",
             "inputSchema": {
@@ -60,8 +60,10 @@ pub fn schema() -> Value {
                 "required": ["code"],
                 "properties": { "code": { "type": "string" } }
             }
-        }
-    ])
+        }),
+    ];
+    items.extend(crate::mcp::withhold_tools::schema_items());
+    Value::Array(items)
 }
 
 fn extract_req(args: &Value) -> Result<(BusCode, HashMap<String, String>, BuildRequest), String> {
@@ -91,6 +93,9 @@ fn extract_req(args: &Value) -> Result<(BusCode, HashMap<String, String>, BuildR
 }
 
 pub fn call(name: &str, args: &Value) -> Result<Value, String> {
+    if let Some(res) = crate::mcp::withhold_tools::try_call(name, args) {
+        return res;
+    }
     match name {
         "dsdk_list_operations" => {
             let banks: Vec<_> = BANK_PRESETS.iter().map(|b| json!({"code": b.code, "name": b.name, "orgCode": b.org_code, "legacyPort": b.legacy_port})).collect();
