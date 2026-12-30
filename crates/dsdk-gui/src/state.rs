@@ -25,7 +25,7 @@ pub enum ActiveField {
 pub enum SendState {
     Idle,
     Sending,
-    Done(Result<ParsedResponse, String>),
+    Done(Result<Box<ParsedResponse>, String>),
 }
 
 /// 主应用视图状态

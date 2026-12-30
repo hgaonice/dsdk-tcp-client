@@ -31,9 +31,17 @@ impl DsdkApp {
             .rounded_md()
             .bg(rgb(0x161b22))
             .border_1()
-            .border_color(if is_active { rgb(0x58a6ff) } else { rgb(0x30363d) })
+            .border_color(if is_active {
+                rgb(0x58a6ff)
+            } else {
+                rgb(0x30363d)
+            })
             .text_sm()
-            .text_color(if is_placeholder { rgb(0x6e7681) } else { rgb(0xe6edf3) })
+            .text_color(if is_placeholder {
+                rgb(0x6e7681)
+            } else {
+                rgb(0xe6edf3)
+            })
             .cursor_text()
             .overflow_hidden()
             .on_click(cx.listener(move |this, _, window, cx| {

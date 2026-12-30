@@ -23,7 +23,12 @@ impl DsdkApp {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(div().text_xs().text_color(rgb(0x8b949e)).child("报文头公共参数 (43B)"))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x8b949e))
+                                    .child("报文头公共参数 (43B)"),
+                            )
                             .child(
                                 div()
                                     .id("btn-refresh-lsh")
@@ -46,18 +51,51 @@ impl DsdkApp {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(div().w(px(70.0)).text_xs().text_color(rgb(0x8b949e)).child("20位流水"))
-                            .child(self.render_input("in-lsh", ActiveField::BankLsh, &self.bank_lsh, "20位流水号", None, cx)),
+                            .child(
+                                div()
+                                    .w(px(70.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x8b949e))
+                                    .child("20位流水"),
+                            )
+                            .child(self.render_input(
+                                "in-lsh",
+                                ActiveField::BankLsh,
+                                &self.bank_lsh,
+                                "20位流水号",
+                                None,
+                                cx,
+                            )),
                     )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(div().w(px(70.0)).text_xs().text_color(rgb(0x8b949e)).child("交易日期"))
-                            .child(self.render_input("in-date", ActiveField::TradeDate, &self.trade_date, "YYYYMMDD", Some(120.0), cx))
+                            .child(
+                                div()
+                                    .w(px(70.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x8b949e))
+                                    .child("交易日期"),
+                            )
+                            .child(self.render_input(
+                                "in-date",
+                                ActiveField::TradeDate,
+                                &self.trade_date,
+                                "YYYYMMDD",
+                                Some(120.0),
+                                cx,
+                            ))
                             .child(div().text_xs().text_color(rgb(0x8b949e)).child("账户类型"))
-                            .child(self.render_input("in-acc", ActiveField::AccountType, &self.account_type, "XJ", Some(56.0), cx)),
+                            .child(self.render_input(
+                                "in-acc",
+                                ActiveField::AccountType,
+                                &self.account_type,
+                                "XJ",
+                                Some(56.0),
+                                cx,
+                            )),
                     ),
             )
             .child(
@@ -68,12 +106,11 @@ impl DsdkApp {
                     .pt_2()
                     .border_t_1()
                     .border_color(rgb(0x21262d))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(rgb(0x58a6ff))
-                            .child(format!("业务参数（{} - {}）", self.bus_code.code(), self.bus_code.name())),
-                    )
+                    .child(div().text_xs().text_color(rgb(0x58a6ff)).child(format!(
+                        "业务参数（{} - {}）",
+                        self.bus_code.code(),
+                        self.bus_code.name()
+                    )))
                     .children(self.bus_code.fields().into_iter().map(|spec| {
                         let val = self.biz_values.get(spec.key).cloned().unwrap_or_default();
                         let label = if spec.required {
@@ -89,7 +126,11 @@ impl DsdkApp {
                                 div()
                                     .w(px(140.0))
                                     .text_xs()
-                                    .text_color(if spec.required { rgb(0xe6edf3) } else { rgb(0x8b949e) })
+                                    .text_color(if spec.required {
+                                        rgb(0xe6edf3)
+                                    } else {
+                                        rgb(0x8b949e)
+                                    })
                                     .child(label),
                             )
                             .child(self.render_input(

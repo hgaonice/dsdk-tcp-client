@@ -22,10 +22,15 @@ fn handle_request(req: Value) -> Option<Value> {
             }
         }),
         "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
-        "tools/list" => json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools::schema() } }),
+        "tools/list" => {
+            json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools::schema() } })
+        }
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
             match tools::call(name, &args) {
                 Ok(data) => json!({
                     "jsonrpc": "2.0",
@@ -63,7 +68,9 @@ pub fn run() {
         if trimmed.is_empty() {
             continue;
         }
-        let Ok(req) = serde_json::from_str::<Value>(trimmed) else { continue };
+        let Ok(req) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
         if let Some(resp) = handle_request(req) {
             let _ = writeln!(stdout, "{}", resp);
             let _ = stdout.flush();

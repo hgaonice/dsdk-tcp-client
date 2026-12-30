@@ -33,7 +33,12 @@ const CK: [u32; 32] = [
 
 fn tau(a: u32) -> u32 {
     let b = a.to_be_bytes();
-    u32::from_be_bytes([SBOX[b[0] as usize], SBOX[b[1] as usize], SBOX[b[2] as usize], SBOX[b[3] as usize]])
+    u32::from_be_bytes([
+        SBOX[b[0] as usize],
+        SBOX[b[1] as usize],
+        SBOX[b[2] as usize],
+        SBOX[b[3] as usize],
+    ])
 }
 
 fn expand_key(key: &[u8; 16]) -> [u32; 32] {
@@ -54,7 +59,12 @@ fn expand_key(key: &[u8; 16]) -> [u32; 32] {
 fn encrypt_block(rk: &[u32; 32], block: &[u8; 16]) -> [u8; 16] {
     let mut x = [0u32; 36];
     for i in 0..4 {
-        x[i] = u32::from_be_bytes([block[i * 4], block[i * 4 + 1], block[i * 4 + 2], block[i * 4 + 3]]);
+        x[i] = u32::from_be_bytes([
+            block[i * 4],
+            block[i * 4 + 1],
+            block[i * 4 + 2],
+            block[i * 4 + 3],
+        ]);
     }
     for i in 0..32 {
         let b = tau(x[i + 1] ^ x[i + 2] ^ x[i + 3] ^ rk[i]);
@@ -102,7 +112,8 @@ fn ghash_with_len(h: u128, cipher: &[u8]) -> [u8; 16] {
 }
 
 fn inc32(counter: &mut [u8; 16]) {
-    let n = u32::from_be_bytes([counter[12], counter[13], counter[14], counter[15]]).wrapping_add(1);
+    let n =
+        u32::from_be_bytes([counter[12], counter[13], counter[14], counter[15]]).wrapping_add(1);
     counter[12..16].copy_from_slice(&n.to_be_bytes());
 }
 
@@ -133,14 +144,17 @@ pub fn decode_hex(hex: &str) -> Result<Vec<u8>, DsdkError> {
         return Err(DsdkError::Validation("Hex 长度必须为偶数".into()));
     }
     if !clean.iter().all(|b| b.is_ascii_hexdigit()) {
-        return Err(DsdkError::Validation("非法 Hex 字符（仅允许 0-9、a-f、A-F）".into()));
+        return Err(DsdkError::Validation(
+            "非法 Hex 字符（仅允许 0-9、a-f、A-F）".into(),
+        ));
     }
     clean
         .as_chunks::<2>()
         .0
         .iter()
         .map(|pair| {
-            let s = std::str::from_utf8(pair).map_err(|_| DsdkError::Validation("非法 Hex 字符".into()))?;
+            let s = std::str::from_utf8(pair)
+                .map_err(|_| DsdkError::Validation("非法 Hex 字符".into()))?;
             u8::from_str_radix(s, 16).map_err(|_| DsdkError::Validation("非法 Hex 字符".into()))
         })
         .collect()
@@ -149,7 +163,9 @@ pub fn decode_hex(hex: &str) -> Result<Vec<u8>, DsdkError> {
 fn parse_key(hex_key: &str) -> Result<[u8; 16], DsdkError> {
     let bytes = decode_hex(hex_key)?;
     if bytes.len() != 16 {
-        return Err(DsdkError::Validation("SM4-GCM 密钥必须为 32 位十六进制字符（16 字节）".into()));
+        return Err(DsdkError::Validation(
+            "SM4-GCM 密钥必须为 32 位十六进制字符（16 字节）".into(),
+        ));
     }
     let mut key = [0u8; 16];
     key.copy_from_slice(&bytes);
@@ -178,7 +194,9 @@ pub fn decrypt_gcm_hex(cipher_hex: &str, hex_key: &str) -> Result<String, DsdkEr
     let key = parse_key(hex_key)?;
     let raw = decode_hex(cipher_hex)?;
     if raw.len() < 16 {
-        return Err(DsdkError::Validation("SM4-GCM 密文长度不足 16 字节 Tag".into()));
+        return Err(DsdkError::Validation(
+            "SM4-GCM 密文长度不足 16 字节 Tag".into(),
+        ));
     }
     let (ct, tag) = raw.split_at(raw.len() - 16);
     let rk = expand_key(&key);
@@ -191,10 +209,13 @@ pub fn decrypt_gcm_hex(cipher_hex: &str, hex_key: &str) -> Result<String, DsdkEr
         diff |= (s[i] ^ tag_mask[i]) ^ tag[i];
     }
     if diff != 0 {
-        return Err(DsdkError::Validation("SM4-GCM 解密认证失败（密钥不匹配或密文已损坏）".into()));
+        return Err(DsdkError::Validation(
+            "SM4-GCM 解密认证失败（密钥不匹配或密文已损坏）".into(),
+        ));
     }
     let mut ctr = j0;
     inc32(&mut ctr);
     let plain = gctr(&rk, ctr, ct);
-    String::from_utf8(plain).map_err(|_| DsdkError::Validation("SM4-GCM 解密结果非有效 UTF-8".into()))
+    String::from_utf8(plain)
+        .map_err(|_| DsdkError::Validation("SM4-GCM 解密结果非有效 UTF-8".into()))
 }

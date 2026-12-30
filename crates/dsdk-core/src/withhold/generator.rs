@@ -1,18 +1,17 @@
-//! 银行批量代扣回盘文件生成器（严格对齐 6 家银行 3.x/4.x 实样与策略）
+//! 银行批量代扣回盘文件生成器（严格对齐 7 家银行 3.x/4.x 实样与策略）
 
 use crate::error::DsdkError;
 use crate::protocol::{encode_gbk, pad_gbk_fixed};
 use crate::withhold::sm4::encrypt_gcm_hex;
-use crate::withhold::{PSBC_BODY_WIDTHS, WithholdBank, WithholdDocument, WithholdRow};
+use crate::withhold::{
+    CIB_BODY_WIDTHS, PSBC_BODY_WIDTHS, WithholdBank, WithholdDocument, WithholdRow,
+};
 
 fn validate_status(row: &WithholdRow) -> Result<&str, DsdkError> {
-    let code = row.status_code.trim();
-    if code.is_empty() {
-        return Err(DsdkError::Validation(format!("第 {} 行回盘状态码不能为空", row.row_no)));
-    }
-    if code.contains('|') {
-        return Err(DsdkError::Validation(format!("第 {} 行回盘状态码不能包含 |", row.row_no)));
-    }
+    let code = crate::withhold::validate_return_status(&row.status_code).map_err(|e| match e {
+        DsdkError::Validation(msg) => DsdkError::Validation(format!("第 {} 行{}", row.row_no, msg)),
+        other => other,
+    })?;
     Ok(code)
 }
 
@@ -69,6 +68,20 @@ pub fn generate_return_bytes(
             }
             encode_gbk(&out)
         }
+        // 兴业 006：无分隔符纯定长（10 列固定宽度 210B + 4B 结果码 = 214B/行），GBK，CRLF
+        WithholdBank::Cib => {
+            let mut out = String::new();
+            for row in &doc.rows {
+                let st = validate_status(row)?;
+                let cells = row.cells();
+                for (cell, &w) in cells.iter().zip(CIB_BODY_WIDTHS.iter()) {
+                    out.push_str(&pad_gbk_fixed(cell, w)?);
+                }
+                out.push_str(&pad_gbk_fixed(st, 4)?);
+                out.push_str("\r\n");
+            }
+            encode_gbk(&out)
+        }
         // 邮储 010：11 列定宽 + 竖线（首列按送盘宽度 10B 或 12B 自适应，结果码 4B），GBK，LF
         WithholdBank::Psbc => {
             let mut widths = PSBC_BODY_WIDTHS;
@@ -103,7 +116,9 @@ pub fn generate_return_bytes(
                 let hex = encrypt_gcm_hex(&plain, key)?;
                 Ok(hex.into_bytes())
             } else if doc.source_encrypted {
-                Err(DsdkError::Validation("建行加密送盘生成回盘必须提供 32 位 Hex SM4-GCM 密钥".into()))
+                Err(DsdkError::Validation(
+                    "建行加密送盘生成回盘必须提供 32 位 Hex SM4-GCM 密钥".into(),
+                ))
             } else {
                 Ok(plain.into_bytes())
             }

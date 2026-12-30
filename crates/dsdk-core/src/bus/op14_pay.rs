@@ -56,9 +56,23 @@ pub fn fields() -> Vec<FieldSpec> {
 /// 14 缴费 / 16 重开发票 / 17 补打发票 共用同一套响应体格式（17 汇总 + N×4 费项明细）
 pub fn parse_pay_or_invoice_response(sep: char, body_bytes: &[u8], body_text: &str) -> ParsedBody {
     let labels = [
-        "户号", "客户号", "户名", "地址", "发票类型", "上次抄表日", "本次抄表日",
-        "起码", "止码", "实用水量", "计费水量", "表状态", "户状态", "应收金额",
-        "实缴金额", "欠费/余额", "费项条数",
+        "户号",
+        "客户号",
+        "户名",
+        "地址",
+        "发票类型",
+        "上次抄表日",
+        "本次抄表日",
+        "起码",
+        "止码",
+        "实用水量",
+        "计费水量",
+        "表状态",
+        "户状态",
+        "应收金额",
+        "实缴金额",
+        "欠费/余额",
+        "费项条数",
     ];
     let cols: Vec<String> = ["费用项", "水量", "金额", "单价"]
         .iter()
@@ -89,7 +103,10 @@ pub fn parse_pay_or_invoice_response(sep: char, body_bytes: &[u8], body_text: &s
         let det_len: usize = det_widths.iter().sum();
         let mut pos = sum_len;
         while pos + det_len <= body_bytes.len() {
-            rows.push(slice_fixed_fields(&body_bytes[pos..pos + det_len], &det_widths));
+            rows.push(slice_fixed_fields(
+                &body_bytes[pos..pos + det_len],
+                &det_widths,
+            ));
             pos += det_len;
         }
         ParsedBody {

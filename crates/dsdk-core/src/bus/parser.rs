@@ -2,9 +2,7 @@
 
 use crate::bus::BusCode;
 use crate::error::{DsdkError, error_code_message};
-use crate::protocol::{
-    DsdkHeader, HEADER_LENGTH, ParsedBody, ParsedResponse, decode_gbk, to_hex,
-};
+use crate::protocol::{DsdkHeader, HEADER_LENGTH, ParsedBody, ParsedResponse, decode_gbk, to_hex};
 
 /// 解析响应字节帧并校验协议头一致性
 pub fn parse_response(
@@ -17,6 +15,10 @@ pub fn parse_response(
             "响应长度不足 43 字节，实际: {}",
             raw.len()
         )));
+    }
+    // 43 字节定长头必须全部为 ASCII；否则按字节下标切片会 panic
+    if !raw[..HEADER_LENGTH].is_ascii() {
+        return Err(DsdkError::InvalidResponse("响应头包含非 ASCII 字节".into()));
     }
     let header_str = std::str::from_utf8(&raw[..HEADER_LENGTH])
         .map_err(|_| DsdkError::InvalidResponse("响应头包含非 ASCII 字节".into()))?;
@@ -40,7 +42,11 @@ pub fn parse_response(
 
     let mut warnings = Vec::new();
     if declared_len != raw.len() {
-        warnings.push(format!("声明包长({})与实际字节数({})不一致", declared_len, raw.len()));
+        warnings.push(format!(
+            "声明包长({})与实际字节数({})不一致",
+            declared_len,
+            raw.len()
+        ));
     }
     if resp_header.bus_code != req_header.bus_code {
         warnings.push(format!(

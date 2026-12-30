@@ -83,24 +83,42 @@ fn run_dialog(is_save: bool, title: &str, default_name: &str) -> Option<PathBuf>
         flags_ex: 0,
     };
 
-    let ok = unsafe { if is_save { GetSaveFileNameW(&mut ofn) } else { GetOpenFileNameW(&mut ofn) } };
+    let ok = unsafe {
+        if is_save {
+            GetSaveFileNameW(&mut ofn)
+        } else {
+            GetOpenFileNameW(&mut ofn)
+        }
+    };
     if ok == 0 {
         return None;
     }
-    let nul = file_buf.iter().position(|&c| c == 0).unwrap_or(file_buf.len());
+    let nul = file_buf
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(file_buf.len());
     Some(PathBuf::from(String::from_utf16_lossy(&file_buf[..nul])))
 }
 
 pub fn pick_open_send_file() -> Option<PathBuf> {
     #[cfg(windows)]
-    { run_dialog(false, "选择银行代扣送盘文件 (SC*.TXT)", "") }
+    {
+        run_dialog(false, "选择银行代扣送盘文件 (SC*.TXT)", "")
+    }
     #[cfg(not(windows))]
-    { None }
+    {
+        None
+    }
 }
 
 pub fn pick_save_return_file(default_name: &str) -> Option<PathBuf> {
     #[cfg(windows)]
-    { run_dialog(true, "保存生成的回盘文件 (YH*.TXT)", default_name) }
+    {
+        run_dialog(true, "保存生成的回盘文件 (YH*.TXT)", default_name)
+    }
     #[cfg(not(windows))]
-    { let _ = default_name; None }
+    {
+        let _ = default_name;
+        None
+    }
 }

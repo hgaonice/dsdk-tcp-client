@@ -11,7 +11,7 @@ pub fn schema() -> Value {
     let mut items = vec![
         json!({
             "name": "dsdk_list_operations",
-            "description": "列出 4.x 银行 TCP (DsDk) 支持的 5 家银行（002/004/008/009/010）与 12-24 共 11 类业务的入参字段定义、GBK 字节上限及是否写库。",
+            "description": "列出 4.x 银行 TCP (DsDk) 支持的 6 家银行（002/004/006/008/009/010）与 12-24 共 11 类业务的入参字段定义、GBK 字节上限及是否写库。",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         }),
         json!({
@@ -21,7 +21,7 @@ pub fn schema() -> Value {
                 "type": "object",
                 "required": ["bank_code", "bus_code", "params"],
                 "properties": {
-                    "bank_code": { "type": "string", "description": "3位银行码：002/004/008/009/010" },
+                    "bank_code": { "type": "string", "description": "3位银行码：002/004/006/008/009/010" },
                     "bus_code": { "type": "string", "description": "2位业务码：12-18 或 21-24" },
                     "params": { "type": "object", "additionalProperties": { "type": "string" } },
                     "bank_lsh": { "type": "string" },
@@ -67,13 +67,27 @@ pub fn schema() -> Value {
 }
 
 fn extract_req(args: &Value) -> Result<(BusCode, HashMap<String, String>, BuildRequest), String> {
-    let bank = args.get("bank_code").and_then(Value::as_str).ok_or("缺少 bank_code")?;
-    let bus_str = args.get("bus_code").and_then(Value::as_str).ok_or("缺少 bus_code")?;
+    let bank = args
+        .get("bank_code")
+        .and_then(Value::as_str)
+        .ok_or("缺少 bank_code")?;
+    let bus_str = args
+        .get("bus_code")
+        .and_then(Value::as_str)
+        .ok_or("缺少 bus_code")?;
     let bus_code = BusCode::from_code(bus_str).ok_or_else(|| format!("未知业务码: {}", bus_str))?;
-    let params_obj = args.get("params").and_then(Value::as_object).ok_or("缺少 params 对象")?;
+    let params_obj = args
+        .get("params")
+        .and_then(Value::as_object)
+        .ok_or("缺少 params 对象")?;
     let mut fields = HashMap::new();
     for (k, v) in params_obj {
-        fields.insert(k.clone(), v.as_str().map(String::from).unwrap_or_else(|| v.to_string()));
+        fields.insert(
+            k.clone(),
+            v.as_str()
+                .map(String::from)
+                .unwrap_or_else(|| v.to_string()),
+        );
     }
     let sep = if args.get("separator").and_then(Value::as_str) == Some("space") {
         Separator::Space
@@ -83,10 +97,22 @@ fn extract_req(args: &Value) -> Result<(BusCode, HashMap<String, String>, BuildR
     let req = BuildRequest {
         bus_code,
         bank_code: bank.to_string(),
-        bank_lsh: args.get("bank_lsh").and_then(Value::as_str).map(String::from).unwrap_or_else(generate_bank_lsh),
-        trade_date: args.get("trade_date").and_then(Value::as_str).map(String::from).unwrap_or_else(today_trade_date),
+        bank_lsh: args
+            .get("bank_lsh")
+            .and_then(Value::as_str)
+            .map(String::from)
+            .unwrap_or_else(generate_bank_lsh),
+        trade_date: args
+            .get("trade_date")
+            .and_then(Value::as_str)
+            .map(String::from)
+            .unwrap_or_else(today_trade_date),
         separator: sep,
-        account_type: args.get("account_type").and_then(Value::as_str).unwrap_or("XJ").to_string(),
+        account_type: args
+            .get("account_type")
+            .and_then(Value::as_str)
+            .unwrap_or("XJ")
+            .to_string(),
         fields: fields.clone(),
     };
     Ok((bus_code, fields, req))
@@ -111,21 +137,44 @@ pub fn call(name: &str, args: &Value) -> Result<Value, String> {
             Ok(json!({"inputParams": fields, "packet": pkt}))
         }
         "dsdk_send_packet" => {
-            let host = args.get("host").and_then(Value::as_str).ok_or("缺少 host")?;
-            let port = args.get("port").and_then(Value::as_u64).ok_or("缺少 port")? as u16;
-            let timeout = args.get("timeout_sec").and_then(Value::as_u64).unwrap_or(30);
-            let confirm = args.get("confirm_write").and_then(Value::as_bool).unwrap_or(false);
+            let host = args
+                .get("host")
+                .and_then(Value::as_str)
+                .ok_or("缺少 host")?;
+            let port = args
+                .get("port")
+                .and_then(Value::as_u64)
+                .ok_or("缺少 port")? as u16;
+            let timeout = args
+                .get("timeout_sec")
+                .and_then(Value::as_u64)
+                .unwrap_or(30);
+            let confirm = args
+                .get("confirm_write")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let (bus_code, fields, req) = extract_req(args)?;
             if bus_code.is_write() && !confirm {
-                return Err(format!("业务 {} ({}) 属于写库操作，必须显式传 confirm_write=true", bus_code.code(), bus_code.name()));
+                return Err(format!(
+                    "业务 {} ({}) 属于写库操作，必须显式传 confirm_write=true",
+                    bus_code.code(),
+                    bus_code.name()
+                ));
             }
             let pkt = build_packet(&req).map_err(|e| e.to_string())?;
             let resp = send_and_receive(host, port, timeout, &pkt).map_err(|e| e.to_string())?;
-            Ok(json!({"target": format!("{}:{}", host, port), "inputParams": fields, "requestPacket": pkt.full_text, "response": resp}))
+            Ok(
+                json!({"target": format!("{}:{}", host, port), "inputParams": fields, "requestPacket": pkt.full_text, "response": resp}),
+            )
         }
         "dsdk_explain_error" => {
-            let code = args.get("code").and_then(Value::as_str).ok_or("缺少 code")?;
-            Ok(json!({"code": code, "success": code.trim() == "000", "message": error_code_message(code)}))
+            let code = args
+                .get("code")
+                .and_then(Value::as_str)
+                .ok_or("缺少 code")?;
+            Ok(
+                json!({"code": code, "success": code.trim() == "000", "message": error_code_message(code)}),
+            )
         }
         _ => Err(format!("未知工具: {}", name)),
     }

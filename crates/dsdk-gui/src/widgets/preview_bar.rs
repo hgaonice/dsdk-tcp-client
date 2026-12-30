@@ -32,7 +32,12 @@ impl DsdkApp {
                         "✓ 组包校验通过 | 总长 {} B (头 43B + 数据 {}B GBK)",
                         pkt.total_bytes, pkt.body_bytes
                     )))
-                    .child(div().text_xs().text_color(rgb(0xc9d1d9)).child(pkt.full_text.clone())),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0xc9d1d9))
+                            .child(pkt.full_text.clone()),
+                    ),
                 Err(err) => div()
                     .p_2()
                     .rounded_md()

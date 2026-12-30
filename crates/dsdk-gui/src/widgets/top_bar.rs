@@ -25,11 +25,32 @@ impl DsdkApp {
                     .child("DsDk 银行 TCP 调试器 (4.x)"),
             )
             .child(div().text_xs().text_color(rgb(0x8b949e)).child("IP:"))
-            .child(self.render_input("in-host", ActiveField::Host, &self.host, "127.0.0.1", Some(130.0), cx))
+            .child(self.render_input(
+                "in-host",
+                ActiveField::Host,
+                &self.host,
+                "127.0.0.1",
+                Some(130.0),
+                cx,
+            ))
             .child(div().text_xs().text_color(rgb(0x8b949e)).child("端口:"))
-            .child(self.render_input("in-port", ActiveField::Port, &self.port, "8888", Some(68.0), cx))
+            .child(self.render_input(
+                "in-port",
+                ActiveField::Port,
+                &self.port,
+                "8888",
+                Some(68.0),
+                cx,
+            ))
             .child(div().text_xs().text_color(rgb(0x8b949e)).child("超时(s):"))
-            .child(self.render_input("in-timeout", ActiveField::Timeout, &self.timeout_sec, "30", Some(48.0), cx))
+            .child(self.render_input(
+                "in-timeout",
+                ActiveField::Timeout,
+                &self.timeout_sec,
+                "30",
+                Some(48.0),
+                cx,
+            ))
             .child(
                 div()
                     .id("preset-test")

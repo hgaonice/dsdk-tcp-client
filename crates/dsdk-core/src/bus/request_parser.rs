@@ -1,7 +1,7 @@
 //! 原始请求报文反向解析与校验（供 GUI 报文输入框双向联动回填表单）
 
-use crate::bus::builder::{BuildRequest, build_packet, validate_field_value};
 use crate::bus::BusCode;
+use crate::bus::builder::{BuildRequest, build_packet, validate_field_value};
 use crate::error::DsdkError;
 use crate::protocol::{
     BuiltPacket, HEADER_LENGTH, MAX_PACKAGE_LENGTH, MIN_PACKAGE_LENGTH, Separator, encode_gbk,
@@ -38,6 +38,11 @@ pub fn parse_request_packet(raw_text: &str) -> Result<ParsedRequestPacket, DsdkE
     }
     let header_str = std::str::from_utf8(&raw_bytes[..HEADER_LENGTH])
         .map_err(|_| DsdkError::Validation("前 43 字节报文头必须为纯 ASCII 字符".into()))?;
+    if !header_str.is_ascii() {
+        return Err(DsdkError::Validation(
+            "前 43 字节报文头必须为纯 ASCII 字符".into(),
+        ));
+    }
 
     let bus_str = &header_str[0..2];
     let bank_code = &header_str[2..5];
@@ -48,30 +53,52 @@ pub fn parse_request_packet(raw_text: &str) -> Result<ParsedRequestPacket, DsdkE
     let msg_code = &header_str[38..41];
     let account_type = &header_str[41..43];
 
-    let bus_code = BusCode::from_code(bus_str)
-        .ok_or_else(|| DsdkError::Validation(format!("不支持的业务码: {}（仅支持 12-18、21-24）", bus_str)))?;
+    let bus_code = BusCode::from_code(bus_str).ok_or_else(|| {
+        DsdkError::Validation(format!(
+            "不支持的业务码: {}（仅支持 12-18、21-24）",
+            bus_str
+        ))
+    })?;
     if !bank_code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(DsdkError::Validation(format!("银行码必须为 3 位数字，当前: {}", bank_code)));
+        return Err(DsdkError::Validation(format!(
+            "银行码必须为 3 位数字，当前: {}",
+            bank_code
+        )));
     }
     if !bank_lsh.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        return Err(DsdkError::Validation("20 位银行流水号必须为 ASCII 字母或数字".into()));
+        return Err(DsdkError::Validation(
+            "20 位银行流水号必须为 ASCII 字母或数字".into(),
+        ));
     }
     if NaiveDate::parse_from_str(trade_date, "%Y%m%d").is_err() {
-        return Err(DsdkError::Validation(format!("交易日期非法: {}（应为 YYYYMMDD）", trade_date)));
+        return Err(DsdkError::Validation(format!(
+            "交易日期非法: {}（应为 YYYYMMDD）",
+            trade_date
+        )));
     }
     let separator = match sep_ch {
         '|' => Separator::Pipe,
         ' ' => Separator::Space,
-        _ => return Err(DsdkError::Validation(format!("分隔符仅允许 | 或空格，当前: {}", sep_ch))),
+        _ => {
+            return Err(DsdkError::Validation(format!(
+                "分隔符仅允许 | 或空格，当前: {}",
+                sep_ch
+            )));
+        }
     };
     if bus_code == BusCode::ChargeCancel && separator == Separator::Space {
-        return Err(DsdkError::Validation("15 冲正业务仅支持 | 分隔符，不支持空格定长".into()));
+        return Err(DsdkError::Validation(
+            "15 冲正业务仅支持 | 分隔符，不支持空格定长".into(),
+        ));
     }
     let declared_len: usize = len_str
         .parse()
         .map_err(|_| DsdkError::Validation(format!("4 位包长非数字: {}", len_str)))?;
     if !(MIN_PACKAGE_LENGTH..=MAX_PACKAGE_LENGTH).contains(&declared_len) {
-        return Err(DsdkError::Validation(format!("包长超出范围 43..=9999: {}", declared_len)));
+        return Err(DsdkError::Validation(format!(
+            "包长超出范围 43..=9999: {}",
+            declared_len
+        )));
     }
     if declared_len != raw_bytes.len() {
         return Err(DsdkError::Validation(format!(
@@ -81,10 +108,16 @@ pub fn parse_request_packet(raw_text: &str) -> Result<ParsedRequestPacket, DsdkE
         )));
     }
     if msg_code != "000" {
-        return Err(DsdkError::Validation(format!("请求报文结果码应为 000，当前: {}", msg_code)));
+        return Err(DsdkError::Validation(format!(
+            "请求报文结果码应为 000，当前: {}",
+            msg_code
+        )));
     }
     if !account_type.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        return Err(DsdkError::Validation(format!("账户类型必须为 2 位 ASCII，当前: {}", account_type)));
+        return Err(DsdkError::Validation(format!(
+            "账户类型必须为 2 位 ASCII，当前: {}",
+            account_type
+        )));
     }
 
     let body_bytes = &raw_bytes[HEADER_LENGTH..];
@@ -146,13 +179,20 @@ pub fn fix_packet_length(raw_text: &str) -> Result<String, DsdkError> {
     let clean = raw_text.trim_matches(|c| c == '\r' || c == '\n');
     let raw_bytes = encode_gbk(clean)?;
     if raw_bytes.len() < HEADER_LENGTH {
-        return Err(DsdkError::Validation("报文不足 43 字节，无法修正包长".into()));
+        return Err(DsdkError::Validation(
+            "报文不足 43 字节，无法修正包长".into(),
+        ));
     }
     if raw_bytes.len() > MAX_PACKAGE_LENGTH {
         return Err(DsdkError::PacketTooLarge(raw_bytes.len()));
     }
     let header_str = std::str::from_utf8(&raw_bytes[..HEADER_LENGTH])
         .map_err(|_| DsdkError::Validation("前 43 字节报文头必须为纯 ASCII".into()))?;
+    if !header_str.is_ascii() {
+        return Err(DsdkError::Validation(
+            "前 43 字节报文头必须为纯 ASCII".into(),
+        ));
+    }
     Ok(format!(
         "{}{:04}{}",
         &header_str[0..34],

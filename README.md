@@ -23,7 +23,7 @@
 - 支持 **表单 ↔ 原始报文双向联动**：既可下拉选择银行与业务填表自动组包，也可直接粘贴外部现成报文自动校验、回选下拉框并回填全部输入框，还支持一键「修正包长」；
 - 裸 TCP Socket 精确按 `Header[34..38)` 声明包长拆帧收包（彻底防半包/粘包），自动解析成功/失败状态、18 个三位结果码中文释义、主信息 KV 与多行明细表；
 - 对写库类业务（`14/15/18/21/22/23`）内置防误触保护（GUI 二次确认、CLI `--confirm-write`、MCP `confirm_write: true`）；
-- **批量代扣回盘文件生成（PC / CLI / MCP 三端支持）**：支持 6 家银行（建行 `001` SM4-GCM / 工行 `002` / 中行 `004` 200B定宽 / 交行 `008` 12列 / 农商 `009` / 邮储 `010` 224/226B混合定宽），导入送盘 `SC*.TXT` 后可逐户或批量选择 11 种回盘状态（`2000` 成功、`2041` 余额不足、`2099` 未作代扣等），一键生成对应银行格式的 `YH*.TXT` 回盘文件。
+- **批量代扣回盘文件生成（PC / CLI / MCP 三端支持）**：支持 7 家银行（建行 `001` SM4-GCM / 工行 `002` / 中行 `004` 200B定宽 / 兴业 `006` 纯定长 214B / 交行 `008` 12列 / 农商 `009` / 邮储 `010` 224/226B混合定宽），导入送盘 `SC*.TXT` 后可逐户或批量选择 11 种回盘状态（`2000` 成功、`2041` 余额不足、`2099` 未作代扣等），一键生成对应银行格式的 `YH*.TXT` 回盘文件。
 
 ---
 
@@ -60,7 +60,7 @@ dsdk-tcp-client/
     │   │       ├── parser.rs        # 响应帧解析与协议头一致性校验
     │   │       ├── request_parser.rs# 原始请求报文反向解析与一键包长修正
     │   │       └── op12..op24.rs    # 12–24 共 11 个独立业务模块
-    │   └── tests/protocol_tests.rs  # 5 家银行 × 11 类业务 (55 组) 裸 TCP 往返与校验测试
+    │   └── tests/protocol_tests.rs  # 6 家银行 × 11 类业务 (66 组) 裸 TCP 往返与校验测试
     ├── dsdk-app/                    # 三端合一可执行文件 `dsdk.exe`
     │   └── src/
     │       ├── main.rs              # 启动模式路由（无参 GUI / cli / mcp）+ AttachConsole
@@ -79,7 +79,7 @@ dsdk-tcp-client/
 直接双击 `dsdk.exe`（或终端无参执行 `.\dsdk.exe`）：
 
 1. 顶部配置服务端 **IP、端口、超时时间** 与 **分隔符（`|` 或空格）**；
-2. 左侧选择 **银行（002/004/008/009/010）** 与 **业务（12–24）**，按红色 `* 必填` / 灰色 `(选填)` 填写参数；
+2. 左侧选择 **银行（002/004/006/008/009/010）** 与 **业务（12–24）**，按红色 `* 必填` / 灰色 `(选填)` 填写参数；
 3. 或直接在底部 **「组装报文」** 输入框粘贴外部完整报文，自动校验并回选下拉框与表单；若修改报文导致包长不符，点击 **「修正包长」** 自动重算；
 4. 点击 **「发送 TCP 报文」**（写库业务需二次确认），右侧实时展示结果码、失败原因、主信息 KV、明细表及原始回包。
 
@@ -104,7 +104,7 @@ dsdk-tcp-client/
   -p clientCode=100001 -p bgnChargeDate=20250101 -p endChargeDate=20261231 `
   -p cciPayAmount=22.50 -p invoiceNum=000000000001 --confirm-write --json
 
-# 批量代扣回盘文件生成（支持 001/002/004/008/009/010）
+# 批量代扣回盘文件生成（支持 001/002/004/006/008/009/010）
 .\dsdk.exe cli withhold list
 .\dsdk.exe cli withhold parse --bank 009 -i SC00920261215.TXT
 .\dsdk.exe cli withhold generate --bank 009 -i SC00920261215.TXT --default-status 2000 -s 2=2041 -s 100002=2099
@@ -133,7 +133,7 @@ dsdk-tcp-client/
 | `dsdk_build_packet` | 按银行码、业务码与动态参数组包校验（只读不发送） |
 | `dsdk_send_packet` | 发送裸 TCP 请求并返回结构化 JSON（入参、报文、结果码、KV、明细；写库需 `confirm_write: true`） |
 | `dsdk_explain_error` | 查询 DsDk 三位结果码（`000`–`016`、`999`）中文释义 |
-| `dsdk_withhold_list_banks` | 列出 6 家代扣银行格式规范、送盘 10 列表头与 11 种回盘状态码 |
+| `dsdk_withhold_list_banks` | 列出 7 家代扣银行格式规范、送盘 10 列表头与 11 种回盘状态码 |
 | `dsdk_withhold_parse_send_file` | 解析本地送盘文件（`SC*.TXT`，建行支持 SM4-GCM 解密）并返回结构化行表 |
 | `dsdk_withhold_generate_return_file` | 按默认状态与逐户状态覆盖生成对应银行格式的 `YH*.TXT` 回盘文件 |
 
@@ -144,7 +144,7 @@ dsdk-tcp-client/
 前置依赖：Rust stable 工具链（含 `cargo`）；Windows 需安装 Visual Studio C++ Build Tools。
 
 ```powershell
-# 运行核心协议集成测试（含 5 家银行 × 11 类业务 = 55 组裸 TCP 往返、参数校验与双向解析）
+# 运行核心协议集成测试（含 6 家银行 × 11 类业务 = 66 组裸 TCP 往返、参数校验与双向解析）
 cargo test -p dsdk-core
 
 # 编译三端合一单文件发布版（产物：target/release/dsdk.exe）

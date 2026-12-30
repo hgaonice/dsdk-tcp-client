@@ -2,7 +2,9 @@
 
 use crate::bus::parse_response;
 use crate::error::DsdkError;
-use crate::protocol::{BuiltPacket, HEADER_LENGTH, MAX_PACKAGE_LENGTH, MIN_PACKAGE_LENGTH, ParsedResponse};
+use crate::protocol::{
+    BuiltPacket, HEADER_LENGTH, MAX_PACKAGE_LENGTH, MIN_PACKAGE_LENGTH, ParsedResponse,
+};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};

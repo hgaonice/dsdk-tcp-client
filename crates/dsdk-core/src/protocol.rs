@@ -9,7 +9,7 @@ pub const HEADER_LENGTH: usize = 43;
 pub const MIN_PACKAGE_LENGTH: usize = HEADER_LENGTH;
 pub const MAX_PACKAGE_LENGTH: usize = 9999;
 
-/// 内置 5 家水司前置机银行选项
+/// 内置 6 家水司前置机银行选项（含兴业 006）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BankPreset {
     pub code: &'static str,
@@ -19,11 +19,42 @@ pub struct BankPreset {
 }
 
 pub const BANK_PRESETS: &[BankPreset] = &[
-    BankPreset { code: "002", name: "工商银行", org_code: "icbcds", legacy_port: 8802 },
-    BankPreset { code: "004", name: "中国银行", org_code: "bocds", legacy_port: 8804 },
-    BankPreset { code: "008", name: "交通银行", org_code: "bcmds", legacy_port: 8808 },
-    BankPreset { code: "009", name: "农商银行", org_code: "rcbds", legacy_port: 8809 },
-    BankPreset { code: "010", name: "邮储银行", org_code: "psbcds", legacy_port: 8810 },
+    BankPreset {
+        code: "002",
+        name: "工商银行",
+        org_code: "icbcds",
+        legacy_port: 8802,
+    },
+    BankPreset {
+        code: "004",
+        name: "中国银行",
+        org_code: "bocds",
+        legacy_port: 8804,
+    },
+    BankPreset {
+        code: "006",
+        name: "兴业银行",
+        org_code: "cibds",
+        legacy_port: 8806,
+    },
+    BankPreset {
+        code: "008",
+        name: "交通银行",
+        org_code: "bcmds",
+        legacy_port: 8808,
+    },
+    BankPreset {
+        code: "009",
+        name: "农商银行",
+        org_code: "rcbds",
+        legacy_port: 8809,
+    },
+    BankPreset {
+        code: "010",
+        name: "邮储银行",
+        org_code: "psbcds",
+        legacy_port: 8810,
+    },
 ];
 
 /// 分隔符模式
@@ -176,7 +207,12 @@ pub fn zip_kv(labels: &[&str], vals: &[String]) -> Vec<(String, String)> {
 }
 
 /// 按分隔符提取字段值（`|` 拆分或空格定长切片）
-pub fn split_body_values(sep: char, body_bytes: &[u8], body_text: &str, widths: &[usize]) -> Vec<String> {
+pub fn split_body_values(
+    sep: char,
+    body_bytes: &[u8],
+    body_text: &str,
+    widths: &[usize],
+) -> Vec<String> {
     if sep == '|' {
         body_text.split('|').map(|s| s.trim().to_string()).collect()
     } else {
@@ -185,5 +221,9 @@ pub fn split_body_values(sep: char, body_bytes: &[u8], body_text: &str, widths: 
 }
 
 pub fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{:02X}", b)).collect::<Vec<_>>().join(" ")
+    bytes
+        .iter()
+        .map(|b| format!("{:02X}", b))
+        .collect::<Vec<_>>()
+        .join(" ")
 }

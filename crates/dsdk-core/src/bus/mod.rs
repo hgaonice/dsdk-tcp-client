@@ -160,16 +160,24 @@ impl BusCode {
     pub fn parse_response_body(self, sep: char, body_bytes: &[u8], body_text: &str) -> ParsedBody {
         match self {
             Self::ChargeQuery => op12_query::parse_response_body(sep, body_bytes, body_text),
-            Self::ChargeQueryBill => op13_query_bill::parse_response_body(sep, body_bytes, body_text),
+            Self::ChargeQueryBill => {
+                op13_query_bill::parse_response_body(sep, body_bytes, body_text)
+            }
             Self::ChargePay => op14_pay::parse_pay_or_invoice_response(sep, body_bytes, body_text),
             Self::ChargeCancel => op15_cancel::parse_response_body(sep, body_bytes, body_text),
-            Self::ReopenInvoice => op16_reopen_invoice::parse_response_body(sep, body_bytes, body_text),
-            Self::ReprintInvoice => op17_reprint_invoice::parse_response_body(sep, body_bytes, body_text),
+            Self::ReopenInvoice => {
+                op16_reopen_invoice::parse_response_body(sep, body_bytes, body_text)
+            }
+            Self::ReprintInvoice => {
+                op17_reprint_invoice::parse_response_body(sep, body_bytes, body_text)
+            }
             Self::ChargeCheck => op18_check::parse_response_body(sep, body_bytes, body_text),
             Self::ContractSign => op21_contract_sign::parse_response_body(),
             Self::ContractChange => op22_contract_change::parse_response_body(),
             Self::ContractCancel => op23_contract_cancel::parse_response_body(),
-            Self::ContractSearch => op24_contract_search::parse_response_body(sep, body_bytes, body_text),
+            Self::ContractSearch => {
+                op24_contract_search::parse_response_body(sep, body_bytes, body_text)
+            }
         }
     }
 }

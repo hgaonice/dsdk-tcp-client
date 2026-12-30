@@ -1793,8 +1793,9 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "dsdk-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
+ "chrono",
  "clap",
  "dsdk-core",
  "eframe",
@@ -1804,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "dsdk-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "encoding_rs",
@@ -1814,7 +1815,7 @@ dependencies = [
 
 [[package]]
 name = "dsdk-gui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dsdk-core",
  "gpui",

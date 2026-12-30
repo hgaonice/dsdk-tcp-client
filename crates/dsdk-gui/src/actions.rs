@@ -17,7 +17,12 @@ impl DsdkApp {
         }
     }
 
-    pub fn handle_key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    pub fn handle_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let key = event.keystroke.key.as_str();
         let ctrl = event.keystroke.modifiers.control;
 
@@ -47,16 +52,15 @@ impl DsdkApp {
             cx.notify();
             return;
         }
-        if !ctrl && !event.keystroke.modifiers.alt {
-            if let Some(ch) = &event.keystroke.key_char {
-                if !ch.chars().any(|c| c.is_control()) {
-                    if let Some(buf) = self.active_string_mut() {
-                        buf.push_str(ch);
-                        self.confirm_write_pending = false;
-                        cx.notify();
-                    }
-                }
-            }
+        if !ctrl
+            && !event.keystroke.modifiers.alt
+            && let Some(ch) = &event.keystroke.key_char
+            && !ch.chars().any(|c| c.is_control())
+            && let Some(buf) = self.active_string_mut()
+        {
+            buf.push_str(ch);
+            self.confirm_write_pending = false;
+            cx.notify();
         }
     }
 
@@ -72,7 +76,8 @@ impl DsdkApp {
         let port: u16 = match self.port.trim().parse() {
             Ok(p) if p > 0 => p,
             _ => {
-                *self.send_state.lock().unwrap() = SendState::Done(Err("端口必须为 1–65535 整数".into()));
+                *self.send_state.lock().unwrap() =
+                    SendState::Done(Err("端口必须为 1–65535 整数".into()));
                 cx.notify();
                 return;
             }
@@ -89,14 +94,19 @@ impl DsdkApp {
 
         let host = self.host.trim().to_string();
         self.last_packet = Some(packet.clone());
-        self.status_toast = Some(format!("正在发送 {} 字节至 {}:{} ...", packet.total_bytes, host, port));
+        self.status_toast = Some(format!(
+            "正在发送 {} 字节至 {}:{} ...",
+            packet.total_bytes, host, port
+        ));
         *self.send_state.lock().unwrap() = SendState::Sending;
         cx.notify();
 
         let state_ref = self.send_state.clone();
         cx.spawn(async move |this, cx| {
             let result = std::thread::spawn(move || {
-                send_and_receive(&host, port, timeout, &packet).map_err(|e| e.to_string())
+                send_and_receive(&host, port, timeout, &packet)
+                    .map(Box::new)
+                    .map_err(|e| e.to_string())
             })
             .join()
             .unwrap_or_else(|_| Err("TCP 后台线程异常退出".into()));

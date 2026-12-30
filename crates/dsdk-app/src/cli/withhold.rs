@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Subcommand)]
 pub enum WithholdCommand {
-    /// 列出支持的 6 家代扣银行格式与 11 种回盘状态码
+    /// 列出支持的 7 家代扣银行格式与 11 种回盘状态码
     List {
         #[arg(long)]
         json: bool,
@@ -62,8 +62,11 @@ fn parse_overrides(items: &[String]) -> Result<HashMap<String, String>, String> 
 }
 
 fn resolve_sm4_key(arg: Option<String>) -> Option<String> {
-    arg.filter(|s| !s.trim().is_empty())
-        .or_else(|| std::env::var("DSDK_CCB_SM4_GCM_KEY").ok().filter(|s| !s.trim().is_empty()))
+    arg.filter(|s| !s.trim().is_empty()).or_else(|| {
+        std::env::var("DSDK_CCB_SM4_GCM_KEY")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+    })
 }
 
 pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
@@ -84,7 +87,7 @@ pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
                     .unwrap()
                 );
             } else {
-                println!("=== 支持的 6 家代扣银行 ===");
+                println!("=== 支持的 7 家代扣银行 ===");
                 for b in ALL_WITHHOLD_BANKS {
                     println!("  {}  {}  —  {}", b.code(), b.name(), b.format_desc());
                 }
@@ -95,12 +98,23 @@ pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
             }
             Ok(())
         }
-        WithholdCommand::Parse { bank, input, sm4_key, limit, json: as_json } => {
-            let wb = WithholdBank::from_code(&bank).ok_or_else(|| format!("未知代扣银行码: {}", bank))?;
+        WithholdCommand::Parse {
+            bank,
+            input,
+            sm4_key,
+            limit,
+            json: as_json,
+        } => {
+            let wb = WithholdBank::from_code(&bank)
+                .ok_or_else(|| format!("未知代扣银行码: {}", bank))?;
             let bytes = std::fs::read(&input).map_err(|e| format!("读取送盘文件失败: {}", e))?;
-            let name = input.file_name().and_then(|s| s.to_str()).unwrap_or("SC.TXT");
+            let name = input
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("SC.TXT");
             let key = resolve_sm4_key(sm4_key);
-            let doc = parse_send_file(wb, name, &bytes, key.as_deref()).map_err(|e| e.to_string())?;
+            let doc =
+                parse_send_file(wb, name, &bytes, key.as_deref()).map_err(|e| e.to_string())?;
             if as_json {
                 let preview: Vec<_> = doc.rows.iter().take(limit).collect();
                 println!(
@@ -117,7 +131,13 @@ pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
                     .unwrap()
                 );
             } else {
-                println!("银行: {} ({}) | 共 {} 户 | 建议回盘名: {}", wb.name(), wb.code(), doc.rows.len(), doc.suggested_return_name);
+                println!(
+                    "银行: {} ({}) | 共 {} 户 | 建议回盘名: {}",
+                    wb.name(),
+                    wb.code(),
+                    doc.rows.len(),
+                    doc.suggested_return_name
+                );
                 println!("# | {}", SEND_COLUMNS.join(" | "));
                 for row in doc.rows.iter().take(limit) {
                     println!("{} | {}", row.row_no, row.cells().join(" | "));
@@ -125,21 +145,40 @@ pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
             }
             Ok(())
         }
-        WithholdCommand::Generate { bank, input, output, default_status, overrides, sm4_key, json: as_json } => {
-            let wb = WithholdBank::from_code(&bank).ok_or_else(|| format!("未知代扣银行码: {}", bank))?;
+        WithholdCommand::Generate {
+            bank,
+            input,
+            output,
+            default_status,
+            overrides,
+            sm4_key,
+            json: as_json,
+        } => {
+            let wb = WithholdBank::from_code(&bank)
+                .ok_or_else(|| format!("未知代扣银行码: {}", bank))?;
             let bytes = std::fs::read(&input).map_err(|e| format!("读取送盘文件失败: {}", e))?;
-            let name = input.file_name().and_then(|s| s.to_str()).unwrap_or("SC.TXT");
+            let name = input
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("SC.TXT");
             let key = resolve_sm4_key(sm4_key);
-            let mut doc = parse_send_file(wb, name, &bytes, key.as_deref()).map_err(|e| e.to_string())?;
-            doc.apply_batch_status(&default_status);
+            let mut doc =
+                parse_send_file(wb, name, &bytes, key.as_deref()).map_err(|e| e.to_string())?;
+            doc.apply_batch_status(&default_status)
+                .map_err(|e| e.to_string())?;
             let ov_map = parse_overrides(&overrides)?;
-            doc.apply_overrides(&ov_map);
+            doc.apply_overrides(&ov_map).map_err(|e| e.to_string())?;
 
-            let out_bytes = generate_return_bytes(&doc, key.as_deref()).map_err(|e| e.to_string())?;
+            let out_bytes =
+                generate_return_bytes(&doc, key.as_deref()).map_err(|e| e.to_string())?;
             let out_path = output.unwrap_or_else(|| {
-                input.parent().unwrap_or_else(|| Path::new(".")).join(&doc.suggested_return_name)
+                input
+                    .parent()
+                    .unwrap_or_else(|| Path::new("."))
+                    .join(&doc.suggested_return_name)
             });
-            std::fs::write(&out_path, &out_bytes).map_err(|e| format!("写入回盘文件失败: {}", e))?;
+            std::fs::write(&out_path, &out_bytes)
+                .map_err(|e| format!("写入回盘文件失败: {}", e))?;
             let (total, ok, fail) = doc.count_summary();
             if as_json {
                 println!(
@@ -160,9 +199,44 @@ pub fn execute(cmd: WithholdCommand) -> Result<(), String> {
                 );
             } else {
                 println!("✓ 回盘文件已生成: {}", out_path.display());
-                println!("  银行: {} ({}) | 大小: {} B | 共 {} 户（成功 {} / 失败 {}）", wb.name(), wb.code(), out_bytes.len(), total, ok, fail);
+                println!(
+                    "  银行: {} ({}) | 大小: {} B | 共 {} 户（成功 {} / 失败 {}）",
+                    wb.name(),
+                    wb.code(),
+                    out_bytes.len(),
+                    total,
+                    ok,
+                    fail
+                );
             }
             Ok(())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsdk_core::encode_gbk;
+
+    #[test]
+    fn test_cli_generate_rejects_invalid_default_status() {
+        let line = "100000000201|100001|202611|22.50|22.50|0.00|测试用户A|6222020200000000001||6222000000000000001";
+        let path = std::env::temp_dir().join("dsdk_cli_bad_status_SC009.txt");
+        std::fs::write(&path, encode_gbk(line).unwrap()).unwrap();
+        let out = std::env::temp_dir().join("dsdk_cli_bad_status_out.txt");
+        let res = execute(WithholdCommand::Generate {
+            bank: "009".into(),
+            input: path.clone(),
+            output: Some(out.clone()),
+            default_status: "9".into(),
+            overrides: Vec::new(),
+            sm4_key: None,
+            json: true,
+        });
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&out);
+        let err = res.unwrap_err();
+        assert!(err.contains("回盘状态码非法"), "unexpected error: {err}");
     }
 }

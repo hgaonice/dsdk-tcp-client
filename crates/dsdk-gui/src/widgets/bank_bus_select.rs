@@ -1,7 +1,8 @@
-//! 银行下拉选择（002/004/008/009/010）与 12-24 业务下拉选择
+//! 银行下拉选择（002/004/006/008/009/010）与 12-24 业务下拉选择
 
 use crate::state::DsdkApp;
 use dsdk_core::{ALL_BUS_CODES, BANK_PRESETS, generate_bank_lsh};
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 
 impl DsdkApp {
@@ -50,7 +51,11 @@ impl DsdkApp {
                                 .py_1()
                                 .text_sm()
                                 .cursor_pointer()
-                                .bg(if idx == self.bank_idx { rgb(0x1f6feb) } else { rgb(0x161b22) })
+                                .bg(if idx == self.bank_idx {
+                                    rgb(0x1f6feb)
+                                } else {
+                                    rgb(0x161b22)
+                                })
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.bank_idx = idx;
                                     this.bank_dropdown_open = false;
@@ -60,7 +65,13 @@ impl DsdkApp {
                         })),
                 )
             })
-            .child(div().text_xs().text_color(rgb(0x8b949e)).mt_1().child("选择业务 (12-24)"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(0x8b949e))
+                    .mt_1()
+                    .child("选择业务 (12-24)"),
+            )
             .child(
                 div()
                     .id("bus-select-btn")
@@ -69,7 +80,11 @@ impl DsdkApp {
                     .rounded_md()
                     .bg(rgb(0x161b22))
                     .border_1()
-                    .border_color(if self.bus_code.is_write() { rgb(0xd29922) } else { rgb(0x30363d) })
+                    .border_color(if self.bus_code.is_write() {
+                        rgb(0xd29922)
+                    } else {
+                        rgb(0x30363d)
+                    })
                     .text_sm()
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -95,7 +110,11 @@ impl DsdkApp {
                                 .py_1()
                                 .text_sm()
                                 .cursor_pointer()
-                                .bg(if bc == self.bus_code { rgb(0x1f6feb) } else { rgb(0x161b22) })
+                                .bg(if bc == self.bus_code {
+                                    rgb(0x1f6feb)
+                                } else {
+                                    rgb(0x161b22)
+                                })
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.bus_code = bc;
                                     this.bus_dropdown_open = false;

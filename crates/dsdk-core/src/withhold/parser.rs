@@ -1,9 +1,11 @@
-//! 银行批量代扣送盘文件解析器（兼容明文 GBK / 邮储定宽 / 建行 SM4-GCM 整文件密文）
+//! 银行批量代扣送盘文件解析器（兼容明文 GBK / 邮储定宽 / 兴业纯定长 / 建行 SM4-GCM 整文件密文）
 
 use crate::error::DsdkError;
-use crate::protocol::decode_gbk;
+use crate::protocol::{decode_gbk, slice_fixed_fields};
 use crate::withhold::sm4::decrypt_gcm_hex;
-use crate::withhold::{WithholdBank, WithholdDocument, WithholdRow, suggest_return_filename};
+use crate::withhold::{
+    CIB_BODY_WIDTHS, WithholdBank, WithholdDocument, WithholdRow, suggest_return_filename,
+};
 
 pub fn looks_like_hex_cipher(bytes: &[u8]) -> bool {
     let mut count = 0usize;
@@ -30,11 +32,61 @@ pub fn parse_send_file(
         return Err(DsdkError::Validation("送盘文件为空".into()));
     }
 
+    // 兴业 006 无分隔符纯定长（GBK 210B/行），按 3.x `BankCollectServiceImpl#getChar` 的位置切片
+    if bank == WithholdBank::Cib {
+        let need: usize = CIB_BODY_WIDTHS.iter().sum();
+        let mut rows = Vec::new();
+        for (idx, raw_line) in bytes.split(|&b| b == b'\n').enumerate() {
+            let line = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
+            if line.iter().all(|b| b.is_ascii_whitespace()) {
+                continue;
+            }
+            if line.len() < need {
+                return Err(DsdkError::Validation(format!(
+                    "第 {} 行长度不足 {} 字节（当前 {} 字节），请确认所选银行与文件格式一致",
+                    idx + 1,
+                    need,
+                    line.len()
+                )));
+            }
+            let vals = slice_fixed_fields(&line[..need], &CIB_BODY_WIDTHS);
+            rows.push(WithholdRow {
+                row_no: rows.len() + 1,
+                fee_id: vals[0].clone(),
+                client_code: vals[1].clone(),
+                year_month: vals[2].clone(),
+                deduct_amount: vals[3].clone(),
+                charge_amount: vals[4].clone(),
+                penalty_amount: vals[5].clone(),
+                account_name: vals[6].clone(),
+                bank_account: vals[7].clone(),
+                id_card: vals[8].clone(),
+                water_account: vals[9].clone(),
+                status_code: "2000".to_string(),
+            });
+        }
+        if rows.is_empty() {
+            return Err(DsdkError::Validation(
+                "送盘文件未解析出任何有效数据行".into(),
+            ));
+        }
+        return Ok(WithholdDocument {
+            bank,
+            source_name: source_name.to_string(),
+            suggested_return_name: suggest_return_filename(source_name, bank),
+            col0_width: 10,
+            source_encrypted: false,
+            rows,
+        });
+    }
+
     let (text, source_encrypted) = if bank == WithholdBank::Ccb && looks_like_hex_cipher(bytes) {
         let key = sm4_gcm_key
             .map(str::trim)
             .filter(|k| !k.is_empty())
-            .ok_or_else(|| DsdkError::Validation("建行 SM4-GCM 密文送盘文件必须提供 32 位 Hex 密钥".into()))?;
+            .ok_or_else(|| {
+                DsdkError::Validation("建行 SM4-GCM 密文送盘文件必须提供 32 位 Hex 密钥".into())
+            })?;
         let hex_str = std::str::from_utf8(bytes)
             .map_err(|_| DsdkError::Validation("建行密文文件包含非 ASCII 字节".into()))?;
         (decrypt_gcm_hex(hex_str, key)?, true)
@@ -81,7 +133,9 @@ pub fn parse_send_file(
     }
 
     if rows.is_empty() {
-        return Err(DsdkError::Validation("送盘文件未解析出任何有效数据行".into()));
+        return Err(DsdkError::Validation(
+            "送盘文件未解析出任何有效数据行".into(),
+        ));
     }
 
     Ok(WithholdDocument {

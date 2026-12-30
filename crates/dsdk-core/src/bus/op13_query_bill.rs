@@ -46,10 +46,27 @@ pub fn fields() -> Vec<FieldSpec> {
 
 pub fn parse_response_body(sep: char, body_bytes: &[u8], body_text: &str) -> ParsedBody {
     let labels = [
-        "户号", "户名", "地址", "手机号", "余额", "应收总额", "实收总额", "欠费总额", "明细条数",
+        "户号",
+        "户名",
+        "地址",
+        "手机号",
+        "余额",
+        "应收总额",
+        "实收总额",
+        "欠费总额",
+        "明细条数",
     ];
     let cols: Vec<String> = [
-        "抄表/开账日", "起码", "止码", "水量", "减免量", "水费", "违约金", "已缴", "欠费", "状态",
+        "抄表/开账日",
+        "起码",
+        "止码",
+        "水量",
+        "减免量",
+        "水费",
+        "违约金",
+        "已缴",
+        "欠费",
+        "状态",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -79,7 +96,10 @@ pub fn parse_response_body(sep: char, body_bytes: &[u8], body_text: &str) -> Par
         let det_len: usize = det_widths.iter().sum();
         let mut pos = sum_len;
         while pos + det_len <= body_bytes.len() {
-            rows.push(slice_fixed_fields(&body_bytes[pos..pos + det_len], &det_widths));
+            rows.push(slice_fixed_fields(
+                &body_bytes[pos..pos + det_len],
+                &det_widths,
+            ));
             pos += det_len;
         }
         ParsedBody {

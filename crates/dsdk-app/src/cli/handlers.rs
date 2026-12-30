@@ -31,38 +31,77 @@ pub fn execute(cmd: CliCommand) -> Result<(), String> {
     match cmd {
         CliCommand::Withhold { action } => crate::cli::withhold::execute(action),
         CliCommand::List { json: as_json } => handle_list(as_json),
-        CliCommand::Build { bank, bus, params, lsh, date, account_type, sep, json: as_json } => {
-            let bus_code = BusCode::from_code(&bus).ok_or_else(|| format!("未知业务码: {}", bus))?;
+        CliCommand::Build {
+            bank,
+            bus,
+            params,
+            lsh,
+            date,
+            account_type,
+            sep,
+            json: as_json,
+        } => {
+            let bus_code =
+                BusCode::from_code(&bus).ok_or_else(|| format!("未知业务码: {}", bus))?;
             let fields = parse_kv_params(&params)?;
             let req = BuildRequest {
-                bus_code, bank_code: bank,
+                bus_code,
+                bank_code: bank,
                 bank_lsh: lsh.unwrap_or_else(generate_bank_lsh),
                 trade_date: date.unwrap_or_else(today_trade_date),
-                separator: parse_sep(&sep)?, account_type, fields: fields.clone(),
+                separator: parse_sep(&sep)?,
+                account_type,
+                fields: fields.clone(),
             };
             let pkt = build_packet(&req).map_err(|e| e.to_string())?;
             if as_json {
-                println!("{}", serde_json::to_string_pretty(&json!({"inputParams": fields, "packet": pkt})).unwrap());
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&json!({"inputParams": fields, "packet": pkt}))
+                        .unwrap()
+                );
             } else {
-                println!("✓ 组包校验通过 | 总长 {} B (头 43B + 数据 {}B GBK)", pkt.total_bytes, pkt.body_bytes);
+                println!(
+                    "✓ 组包校验通过 | 总长 {} B (头 43B + 数据 {}B GBK)",
+                    pkt.total_bytes, pkt.body_bytes
+                );
                 println!("入参: {:?}", fields);
                 println!("报文: {}", pkt.full_text);
             }
             Ok(())
         }
         CliCommand::Send {
-            host, port, timeout, bank, bus, params, lsh, date, account_type, sep, confirm_write, json: as_json,
+            host,
+            port,
+            timeout,
+            bank,
+            bus,
+            params,
+            lsh,
+            date,
+            account_type,
+            sep,
+            confirm_write,
+            json: as_json,
         } => {
-            let bus_code = BusCode::from_code(&bus).ok_or_else(|| format!("未知业务码: {}", bus))?;
+            let bus_code =
+                BusCode::from_code(&bus).ok_or_else(|| format!("未知业务码: {}", bus))?;
             if bus_code.is_write() && !confirm_write {
-                return Err(format!("业务 {} ({}) 属于写库操作，请显式追加 --confirm-write 确认执行", bus_code.code(), bus_code.name()));
+                return Err(format!(
+                    "业务 {} ({}) 属于写库操作，请显式追加 --confirm-write 确认执行",
+                    bus_code.code(),
+                    bus_code.name()
+                ));
             }
             let fields = parse_kv_params(&params)?;
             let req = BuildRequest {
-                bus_code, bank_code: bank,
+                bus_code,
+                bank_code: bank,
                 bank_lsh: lsh.unwrap_or_else(generate_bank_lsh),
                 trade_date: date.unwrap_or_else(today_trade_date),
-                separator: parse_sep(&sep)?, account_type, fields: fields.clone(),
+                separator: parse_sep(&sep)?,
+                account_type,
+                fields: fields.clone(),
             };
             let pkt = build_packet(&req).map_err(|e| e.to_string())?;
             let resp = send_and_receive(&host, port, timeout, &pkt).map_err(|e| e.to_string())?;
@@ -73,17 +112,30 @@ pub fn execute(cmd: CliCommand) -> Result<(), String> {
                 println!("请求入参: {:?}", fields);
                 println!("请求报文({}B): {}", pkt.total_bytes, pkt.full_text);
                 println!("------------------------------------------------------------");
-                let status = if resp.success { "✓ 成功" } else { "✗ 失败" };
-                println!("执行结果: {} | 结果码: {} ({}) | 耗时: {}ms", status, resp.msg_code, resp.msg_desc, resp.elapsed_ms);
-                if !resp.protocol_ok { println!("协议告警: {}", resp.protocol_warnings.join("; ")); }
+                let status = if resp.success {
+                    "✓ 成功"
+                } else {
+                    "✗ 失败"
+                };
+                println!(
+                    "执行结果: {} | 结果码: {} ({}) | 耗时: {}ms",
+                    status, resp.msg_code, resp.msg_desc, resp.elapsed_ms
+                );
+                if !resp.protocol_ok {
+                    println!("协议告警: {}", resp.protocol_warnings.join("; "));
+                }
                 if !resp.summary_fields.is_empty() {
                     println!("\n[出参主信息]");
-                    for (k, v) in &resp.summary_fields { println!("  {}: {}", k, v); }
+                    for (k, v) in &resp.summary_fields {
+                        println!("  {}: {}", k, v);
+                    }
                 }
                 if !resp.detail_rows.is_empty() {
                     println!("\n[明细列表 ({} 条)]", resp.detail_rows.len());
                     println!("  {}", resp.detail_columns.join(" | "));
-                    for row in &resp.detail_rows { println!("  {}", row.join(" | ")); }
+                    for row in &resp.detail_rows {
+                        println!("  {}", row.join(" | "));
+                    }
                 }
                 println!("\n原始回包({}B): {}", resp.total_bytes, resp.raw_text);
             }
@@ -99,16 +151,34 @@ fn handle_list(as_json: bool) -> Result<(), String> {
             let fields: Vec<_> = bc.fields().into_iter().map(|f| json!({"key": f.key, "label": f.label, "required": f.required, "maxGbkBytes": f.fixed_width})).collect();
             json!({"code": bc.code(), "name": bc.name(), "isWrite": bc.is_write(), "fields": fields})
         }).collect();
-        println!("{}", serde_json::to_string_pretty(&json!({"banks": banks, "operations": ops})).unwrap());
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({"banks": banks, "operations": ops})).unwrap()
+        );
     } else {
-        println!("=== 支持银行 (5 家) ===");
-        for b in BANK_PRESETS { println!("  {}  {} ({})  旧端口:{}", b.code, b.name, b.org_code, b.legacy_port); }
+        println!("=== 支持银行 (6 家) ===");
+        for b in BANK_PRESETS {
+            println!(
+                "  {}  {} ({})  旧端口:{}",
+                b.code, b.name, b.org_code, b.legacy_port
+            );
+        }
         println!("\n=== 支持业务 (12-24 共 11 类) ===");
         for &bc in ALL_BUS_CODES {
-            let tag = if bc.is_write() { "[写库]" } else { "[只读]" };
+            let tag = if bc.is_write() {
+                "[写库]"
+            } else {
+                "[只读]"
+            };
             println!("  {}  {} {}", bc.code(), bc.name(), tag);
             for f in bc.fields() {
-                println!("      {} {:18} ({}, <= {}B)", if f.required { "*" } else { " " }, f.key, f.label, f.fixed_width);
+                println!(
+                    "      {} {:18} ({}, <= {}B)",
+                    if f.required { "*" } else { " " },
+                    f.key,
+                    f.label,
+                    f.fixed_width
+                );
             }
         }
     }

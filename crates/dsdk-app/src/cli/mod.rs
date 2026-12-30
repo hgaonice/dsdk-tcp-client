@@ -15,7 +15,7 @@ pub struct CliArgs {
 
 #[derive(Subcommand)]
 pub enum CliCommand {
-    /// 列出所有支持的银行码（002-010）与 12-24 业务入参字段
+    /// 列出所有支持的银行码（002-010，含兴业 006）与 12-24 业务入参字段
     List {
         #[arg(long)]
         json: bool,
@@ -66,7 +66,7 @@ pub enum CliCommand {
         #[arg(long)]
         json: bool,
     },
-    /// 批量代扣送盘解析与回盘文件生成（6 家银行）
+    /// 批量代扣送盘解析与回盘文件生成（7 家银行）
     Withhold {
         #[command(subcommand)]
         action: withhold::WithholdCommand,
@@ -80,7 +80,11 @@ pub fn run(raw_args: &[String]) -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             let _ = e.print();
-            return if e.use_stderr() { ExitCode::FAILURE } else { ExitCode::SUCCESS };
+            return if e.use_stderr() {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            };
         }
     };
     match handlers::execute(parsed.command) {

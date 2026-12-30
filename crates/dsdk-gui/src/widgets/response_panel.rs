@@ -2,10 +2,15 @@
 
 use crate::state::{DsdkApp, SendState};
 use dsdk_core::ParsedResponse;
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 
 impl DsdkApp {
-    pub fn render_response_panel(&self, send_state: SendState, cx: &mut Context<Self>) -> impl IntoElement {
+    pub fn render_response_panel(
+        &self,
+        send_state: SendState,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         div()
             .id("right-panel")
             .flex_1()
@@ -60,8 +65,16 @@ impl DsdkApp {
     }
 
     fn render_parsed_response(&self, resp: &ParsedResponse, cx: &mut Context<Self>) -> Div {
-        let banner_border = if resp.success { rgb(0x238636) } else { rgb(0xf85149) };
-        let banner_text = if resp.success { rgb(0x3fb950) } else { rgb(0xf85149) };
+        let banner_border = if resp.success {
+            rgb(0x238636)
+        } else {
+            rgb(0xf85149)
+        };
+        let banner_text = if resp.success {
+            rgb(0x3fb950)
+        } else {
+            rgb(0xf85149)
+        };
         let raw_resp_copy = resp.raw_text.clone();
 
         div()
@@ -83,60 +96,177 @@ impl DsdkApp {
                             .flex()
                             .items_center()
                             .justify_between()
-                            .child(div().text_base().font_weight(FontWeight::BOLD).text_color(banner_text).child(
-                                if resp.success {
-                                    format!("✓ 成功 | 结果码 {} ({})", resp.msg_code, resp.msg_desc)
-                                } else {
-                                    format!("✗ 失败 | 结果码 {} ({})", resp.msg_code, resp.msg_desc)
-                                },
-                            ))
-                            .child(div().text_xs().text_color(rgb(0x8b949e)).child(format!("耗时 {} ms | 回包 {} B", resp.elapsed_ms, resp.total_bytes))),
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(banner_text)
+                                    .child(if resp.success {
+                                        format!(
+                                            "✓ 成功 | 结果码 {} ({})",
+                                            resp.msg_code, resp.msg_desc
+                                        )
+                                    } else {
+                                        format!(
+                                            "✗ 失败 | 结果码 {} ({})",
+                                            resp.msg_code, resp.msg_desc
+                                        )
+                                    }),
+                            )
+                            .child(div().text_xs().text_color(rgb(0x8b949e)).child(format!(
+                                "耗时 {} ms | 回包 {} B",
+                                resp.elapsed_ms, resp.total_bytes
+                            ))),
                     )
-                    .child(div().text_xs().text_color(if resp.protocol_ok { rgb(0x8b949e) } else { rgb(0xd29922) }).child(
-                        if resp.protocol_ok {
-                            format!("协议头校验通过 | 业务={} 银行={} 账户类型={} 流水={}", resp.header.bus_code, resp.header.bank_code, resp.header.account_type, resp.header.bank_lsh)
-                        } else {
-                            format!("⚠ 协议校验告警: {}", resp.protocol_warnings.join("; "))
-                        },
-                    )),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(if resp.protocol_ok {
+                                rgb(0x8b949e)
+                            } else {
+                                rgb(0xd29922)
+                            })
+                            .child(if resp.protocol_ok {
+                                format!(
+                                    "协议头校验通过 | 业务={} 银行={} 账户类型={} 流水={}",
+                                    resp.header.bus_code,
+                                    resp.header.bank_code,
+                                    resp.header.account_type,
+                                    resp.header.bank_lsh
+                                )
+                            } else {
+                                format!("⚠ 协议校验告警: {}", resp.protocol_warnings.join("; "))
+                            }),
+                    ),
             )
             .when(!resp.summary_fields.is_empty(), |p| {
                 p.child(
-                    div().p_3().rounded_md().bg(rgb(0x161b22)).border_1().border_color(rgb(0x30363d)).flex().flex_col().gap_1()
-                        .child(div().text_xs().font_weight(FontWeight::BOLD).text_color(rgb(0x58a6ff)).mb_1().child("业务返回信息"))
+                    div()
+                        .p_3()
+                        .rounded_md()
+                        .bg(rgb(0x161b22))
+                        .border_1()
+                        .border_color(rgb(0x30363d))
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(0x58a6ff))
+                                .mb_1()
+                                .child("业务返回信息"),
+                        )
                         .children(resp.summary_fields.iter().map(|(k, v)| {
-                            div().flex().py_0p5().border_b_1().border_color(rgb(0x21262d)).text_xs()
-                                .child(div().w(px(140.0)).text_color(rgb(0x8b949e)).child(k.clone()))
+                            div()
+                                .flex()
+                                .py_0p5()
+                                .border_b_1()
+                                .border_color(rgb(0x21262d))
+                                .text_xs()
+                                .child(
+                                    div()
+                                        .w(px(140.0))
+                                        .text_color(rgb(0x8b949e))
+                                        .child(k.clone()),
+                                )
                                 .child(div().flex_1().text_color(rgb(0xe6edf3)).child(v.clone()))
                         })),
                 )
             })
             .when(!resp.detail_rows.is_empty(), |p| {
                 p.child(
-                    div().p_3().rounded_md().bg(rgb(0x161b22)).border_1().border_color(rgb(0x30363d)).flex().flex_col().gap_1()
-                        .child(div().text_xs().font_weight(FontWeight::BOLD).text_color(rgb(0x58a6ff)).mb_1().child(format!("明细列表（共 {} 条）", resp.detail_rows.len())))
-                        .child(div().flex().gap_2().pb_1().border_b_1().border_color(rgb(0x30363d)).text_xs().text_color(rgb(0x8b949e)).children(resp.detail_columns.iter().map(|c| div().flex_1().child(c.clone()))))
+                    div()
+                        .p_3()
+                        .rounded_md()
+                        .bg(rgb(0x161b22))
+                        .border_1()
+                        .border_color(rgb(0x30363d))
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(0x58a6ff))
+                                .mb_1()
+                                .child(format!("明细列表（共 {} 条）", resp.detail_rows.len())),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .pb_1()
+                                .border_b_1()
+                                .border_color(rgb(0x30363d))
+                                .text_xs()
+                                .text_color(rgb(0x8b949e))
+                                .children(
+                                    resp.detail_columns
+                                        .iter()
+                                        .map(|c| div().flex_1().child(c.clone())),
+                                ),
+                        )
                         .children(resp.detail_rows.iter().map(|row| {
-                            div().flex().gap_2().py_0p5().border_b_1().border_color(rgb(0x21262d)).text_xs().children(row.iter().map(|cell| div().flex_1().child(cell.clone())))
+                            div()
+                                .flex()
+                                .gap_2()
+                                .py_0p5()
+                                .border_b_1()
+                                .border_color(rgb(0x21262d))
+                                .text_xs()
+                                .children(row.iter().map(|cell| div().flex_1().child(cell.clone())))
                         })),
                 )
             })
             .child(
-                div().p_3().rounded_md().bg(rgb(0x161b22)).border_1().border_color(rgb(0x30363d)).flex().flex_col().gap_1()
+                div()
+                    .p_3()
+                    .rounded_md()
+                    .bg(rgb(0x161b22))
+                    .border_1()
+                    .border_color(rgb(0x30363d))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
                     .child(
-                        div().flex().items_center().justify_between()
-                            .child(div().text_xs().text_color(rgb(0x8b949e)).child("原始回包 (GBK 解码)"))
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
                             .child(
-                                div().id("btn-copy-resp").px_2().py_0p5().rounded_sm().bg(rgb(0x21262d)).text_xs().cursor_pointer()
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x8b949e))
+                                    .child("原始回包 (GBK 解码)"),
+                            )
+                            .child(
+                                div()
+                                    .id("btn-copy-resp")
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded_sm()
+                                    .bg(rgb(0x21262d))
+                                    .text_xs()
+                                    .cursor_pointer()
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.write_to_clipboard(ClipboardItem::new_string(raw_resp_copy.clone()));
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            raw_resp_copy.clone(),
+                                        ));
                                         this.status_toast = Some("已复制回包原文到剪贴板".into());
                                         cx.notify();
                                     }))
                                     .child("复制回包"),
                             ),
                     )
-                    .child(div().text_xs().text_color(rgb(0xc9d1d9)).child(resp.raw_text.clone())),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0xc9d1d9))
+                            .child(resp.raw_text.clone()),
+                    ),
             )
     }
 }
